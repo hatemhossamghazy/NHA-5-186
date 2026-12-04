@@ -23,3 +23,18 @@ python -m shield_core.models.install --tag v1
 ```
 
 See the [model installation guide](../../shield_core/models/README.md) for artifact and authentication details. The evaluation source was the saved `comparison.json` from the C/C++ run `cpp-full-depth-3-final-20261130-032530`.
+
+## Optional V2 prerelease
+
+The experimental C/C++ checkpoint can be distributed as `shield-v2.zip` on GitHub prerelease tag `v2-experimental`. Use a separate prerelease so the V1 installer continues to find the V1 release. The ZIP contains the inference checkpoint, the held-out comparison summary, and per-file SHA-256 checksums. The runner expects one C/C++ function per input file and uses Joern 4.0.647 plus CodeBERT.
+
+From a checkout containing this change, download the ZIP and its companion `shield-v2.zip.sha256` to the repository root, then run:
+
+```bash
+sha256sum -c shield-v2.zip.sha256 &&
+  unzip shield-v2.zip -d model_artifacts/v2 &&
+  python -m pip install -e '.[gnn]' &&
+  python -m scripts.graphs.predict_gnn_v2 path/to/function.cpp
+```
+
+Put the local Joern binaries on PATH or make the `shield-joern` Docker image available. CodeBERT downloads on first use when uncached. This entry point is separate from SHIELD's default scanner.
