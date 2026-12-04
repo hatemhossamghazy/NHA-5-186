@@ -42,25 +42,29 @@ def main():
     graph = to_data(filtered.graph)
     embedder = CPGNodeEmbedder()
     vectors = [
-        embedder.embed_node(node.code).half().float() if node.code not in {"", "<empty>"}
+        embedder.embed_node(node.code).half().float()
+        if node.code not in {"", "<empty>"}
         else torch.zeros(768)
         for node in filtered.graph.nodes
     ]
     graph.x = torch.cat((graph.x, torch.stack(vectors)), dim=1)
     with torch.inference_mode():
         logit, cwe = model(Batch.from_data_list([graph]))
-    score = float(np.interp(
-        logit.sigmoid().item(), state["calibration_x"], state["calibration_y"]
-    ))
+    score = float(np.interp(logit.sigmoid().item(), state["calibration_x"], state["calibration_y"]))
     flagged = score >= state["threshold"]
     index = int(cwe.argmax(dim=1).item())
-    print(json.dumps({
-        "model": "v2-experimental",
-        "vulnerable": flagged,
-        "score": score,
-        "threshold": state["threshold"],
-        "cwe": state["vocab"][index] if flagged and index < len(state["vocab"]) else None,
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "model": "v2-experimental",
+                "vulnerable": flagged,
+                "score": score,
+                "threshold": state["threshold"],
+                "cwe": state["vocab"][index] if flagged and index < len(state["vocab"]) else None,
+            },
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":
