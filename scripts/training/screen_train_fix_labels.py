@@ -36,18 +36,28 @@ def run(args):
         else:
             change = screen_change(code, fix)
         match = None if digest == before.code_sha else kept_labels.get(digest)
-        records.append(dict(
-            train_row=before.row, code_sha=before.code_sha, fixed_sha=digest,
-            project=source["project"], commit=source["commit"], source=source["source"],
-            cves=" ".join(source["cve"] or []), change=change,
-            retained_fixed_text_label=int(match) if match is not None else None,
-        ))
+        records.append(
+            dict(
+                train_row=before.row,
+                code_sha=before.code_sha,
+                fixed_sha=digest,
+                project=source["project"],
+                commit=source["commit"],
+                source=source["source"],
+                cves=" ".join(source["cve"] or []),
+                change=change,
+                retained_fixed_text_label=int(match) if match is not None else None,
+            )
+        )
     args.output.mkdir(parents=True, exist_ok=False)
     frame = pd.DataFrame(records)
     frame.to_csv(args.output / "train_fix_screen.csv", index=False)
-    summary = dict(training_positives=len(records), syntax_screen=dict(Counter(frame.change)),
-                   changed_fix_matches_retained_vulnerable=int(frame.retained_fixed_text_label.eq(1).sum()),
-                   changed_fix_matches_retained_clean=int(frame.retained_fixed_text_label.eq(0).sum()))
+    summary = dict(
+        training_positives=len(records),
+        syntax_screen=dict(Counter(frame.change)),
+        changed_fix_matches_retained_vulnerable=int(frame.retained_fixed_text_label.eq(1).sum()),
+        changed_fix_matches_retained_clean=int(frame.retained_fixed_text_label.eq(0).sum()),
+    )
     payload = json.dumps(summary, indent=2)
     (args.output / "summary.json").write_text(payload + "\n")
     print(payload)
@@ -55,8 +65,11 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--audit", type=Path,
-                        default=Path("runs/cpp-train-graph-audit-full/train_decisions.csv"))
-    parser.add_argument("--train-parquet", type=Path, default=Path("data/interim/splits/train.parquet"))
+    parser.add_argument(
+        "--audit", type=Path, default=Path("runs/cpp-train-graph-audit-full/train_decisions.csv")
+    )
+    parser.add_argument(
+        "--train-parquet", type=Path, default=Path("data/interim/splits/train.parquet")
+    )
     parser.add_argument("--output", type=Path, default=Path("runs/cpp-train-fix-label-screen"))
     run(parser.parse_args())

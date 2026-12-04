@@ -32,9 +32,9 @@ def compare(args):
     train = rows(args.root, "train")
     val = rows(args.root, "val")
     decisions = pd.read_csv(args.decisions).set_index("pyg_index").sort_index()
-    if not decisions.index.equals(train.index) or not decisions[["row", "code_sha", "label"]].equals(
-        train[["row", "code_sha", "label"]]
-    ):
+    if not decisions.index.equals(train.index) or not decisions[
+        ["row", "code_sha", "label"]
+    ].equals(train[["row", "code_sha", "label"]]):
         raise ValueError("Need full training audit matching this dataset")
     train = train.loc[decisions.decision.eq("keep")]
     if set(train.code_sha) & set(val.code_sha):
@@ -44,8 +44,11 @@ def compare(args):
             raise ValueError("Validation score provenance mismatch")
         gnn = data["raw_probability"]
     vectorizer = HashingVectorizer(
-        lowercase=False, token_pattern=r"\w+|->|::|<<|>>|[=!<>+&|*-]=|&&|\|\||[^\w\s]",
-        ngram_range=(1, 2), n_features=2**20, dtype=np.float32,
+        lowercase=False,
+        token_pattern=r"\w+|->|::|<<|>>|[=!<>+&|*-]=|&&|\|\||[^\w\s]",
+        ngram_range=(1, 2),
+        n_features=2**20,
+        dtype=np.float32,
     )
     args.output.mkdir(parents=True, exist_ok=False)
     code = load_code(args.splits, "train", train)
@@ -55,14 +58,16 @@ def compare(args):
     for epoch in range(3):
         order = rng.permutation(len(code))
         for start in range(0, len(code), 512):
-            idx = order[start:start+512]
+            idx = order[start : start + 512]
             ranker.partial_fit(vectorizer.transform(code[idx]), labels[idx], classes=[0, 1])
-        print(f"Finished training pass {epoch+1}/3", flush=True)
+        print(f"Finished training pass {epoch + 1}/3", flush=True)
     code = load_code(args.splits, "val", val)
-    lexical = np.concatenate([
-        ranker.decision_function(vectorizer.transform(code[i:i+512]))
-        for i in range(0, len(code), 512)
-    ])
+    lexical = np.concatenate(
+        [
+            ranker.decision_function(vectorizer.transform(code[i : i + 512]))
+            for i in range(0, len(code), 512)
+        ]
+    )
     blend = (pd.Series(gnn).rank(pct=True) + pd.Series(lexical).rank(pct=True)) / 2
     budget = json.loads(args.baseline.read_text())["current"]["alerts"]
     summary = {}
@@ -72,24 +77,38 @@ def compare(args):
         positives = int(val.label.sum())
         summary[name] = dict(
             average_precision=float(average_precision_score(val.label, score)),
-            alerts=budget, true_positives=hits, precision=hits/budget,
-            recall=hits/positives, f1=2*hits/(budget+positives),
+            alerts=budget,
+            true_positives=hits,
+            precision=hits / budget,
+            recall=hits / positives,
+            f1=2 * hits / (budget + positives),
         )
     val[["row", "label"]].assign(gnn=gnn, tokens=lexical, blend=blend).to_parquet(
         args.output / "validation_scores.parquet", index=False
     )
     payload = json.dumps(summary, indent=2)
-    (args.output / "summary.json").write_text(payload+"\n")
+    (args.output / "summary.json").write_text(payload + "\n")
     print(payload)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=Path("data/pyg-full/1.0/0.1-draft/cpp/9d800686dd"))
+    parser.add_argument(
+        "--root", type=Path, default=Path("data/pyg-full/1.0/0.1-draft/cpp/9d800686dd")
+    )
     parser.add_argument("--splits", type=Path, default=Path("data/interim/splits"))
-    parser.add_argument("--decisions", type=Path,
-                        default=Path("runs/cpp-train-graph-audit-full/train_decisions.csv"))
-    parser.add_argument("--scores", type=Path, default=Path("runs/cpp-binary-validation/validation_scores.npz"))
-    parser.add_argument("--baseline", type=Path, default=Path("runs/cpp-binary-validation/validation_thresholds.json"))
+    parser.add_argument(
+        "--decisions",
+        type=Path,
+        default=Path("runs/cpp-train-graph-audit-full/train_decisions.csv"),
+    )
+    parser.add_argument(
+        "--scores", type=Path, default=Path("runs/cpp-binary-validation/validation_scores.npz")
+    )
+    parser.add_argument(
+        "--baseline",
+        type=Path,
+        default=Path("runs/cpp-binary-validation/validation_thresholds.json"),
+    )
     parser.add_argument("--output", type=Path, required=True)
     compare(parser.parse_args())

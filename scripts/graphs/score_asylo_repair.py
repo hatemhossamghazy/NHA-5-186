@@ -19,7 +19,9 @@ from shield_core.models.gnn import SemanticGraphDetector
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--validation", action="store_true", help="Score verified validation pairs.")
+    parser.add_argument(
+        "--validation", action="store_true", help="Score verified validation pairs."
+    )
     args = parser.parse_args()
     score(args.validation)
 
@@ -44,13 +46,15 @@ def score(validation):
     if validation:
         review = Path("runs/cpp-fixed-pairs-screen/validation_pair_upstream_review.csv")
         with review.open() as stream:
-            pairs = [r for r in csv.DictReader(stream)
-                     if r["review"] == "binary_candidate_verified"]
+            pairs = [
+                r for r in csv.DictReader(stream) if r["review"] == "binary_candidate_verified"
+            ]
         if not pairs:
             raise ValueError("No verified validation pairs")
         records = [
             (r["val_row"], side, r[f"{side}_sha"])
-            for r in pairs for side in ("fixed", "vulnerable")
+            for r in pairs
+            for side in ("fixed", "vulnerable")
         ]
         sources = ((".c", GraphCache()),)
         output = review.with_name("validation_pair_scores.json")
@@ -60,8 +64,10 @@ def score(validation):
             (row, side) for row in (305400, 305403, 305405) for side in ("fixed", "vulnerable")
         }:
             raise ValueError("Expected the six reviewed Asylo graphs")
-        records = [(str(r["row"]), r["side"], Path(r["path"]).name.removesuffix(".json.gz"))
-                   for r in repairs]
+        records = [
+            (str(r["row"]), r["side"], Path(r["path"]).name.removesuffix(".json.gz"))
+            for r in repairs
+        ]
         sources = ((".c", GraphCache()), (".cpp", GraphCache(run / "graphs")))
         output = run / "score_comparison.json"
     for row, side, sha in records:

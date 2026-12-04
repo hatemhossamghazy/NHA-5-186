@@ -19,7 +19,9 @@ def main() -> None:
     parser.add_argument("--limit", type=int)
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--out", default=None)
-    parser.add_argument("--train-cpp-cache", type=Path, help="Verified C++ cache overrides for train")
+    parser.add_argument(
+        "--train-cpp-cache", type=Path, help="Verified C++ cache overrides for train"
+    )
     parser.add_argument("--report", type=Path, default=None)
     parser.add_argument("--quiet", action="store_true", help="suppress live conversion progress")
     args = parser.parse_args()

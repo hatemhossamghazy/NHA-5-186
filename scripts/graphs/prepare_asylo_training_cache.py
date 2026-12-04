@@ -8,7 +8,7 @@ import torch
 
 from shield_core.embeddings.node_embeddings import CPGNodeEmbedder
 from shield_core.embeddings.packed_cache import PackedNodeCache, pack_shards
-from shield_core.extraction.cache import GraphCache, CacheKey
+from shield_core.extraction.cache import CacheKey, GraphCache
 from shield_core.graph_dataset.schema import text_hash64
 
 
@@ -44,8 +44,9 @@ def main():
         if missing:
             embedder = CPGNodeEmbedder()
             shard = Path(work) / "repair.pt"
-            torch.save({key: embedder.embed_node(code).half() for key, code in missing.items()},
-                       shard)
+            torch.save(
+                {key: embedder.embed_node(code).half() for key, code in missing.items()}, shard
+            )
             pack_shards([shard], stage)
             (stage / "keys-0.npy").rename(stage / "keys-asylo.npy")
             (stage / "vectors-0.npy").rename(stage / "vectors-asylo.npy")
@@ -54,8 +55,11 @@ def main():
         for path in original.glob("*.npy"):
             (stage / path.name).symlink_to(path)
         stage.rename(output)
-    print(json.dumps({"training_graphs": len(graphs), "new_embeddings": len(missing),
-                      "cache": str(output)}))
+    print(
+        json.dumps(
+            {"training_graphs": len(graphs), "new_embeddings": len(missing), "cache": str(output)}
+        )
+    )
 
 
 if __name__ == "__main__":

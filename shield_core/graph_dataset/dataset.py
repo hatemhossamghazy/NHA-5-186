@@ -40,7 +40,9 @@ class ShieldGraphDataset(InMemoryDataset):
             for index, fields in torch.load(overlay, map_location="cpu", weights_only=True).items():
                 original = self.get(index)
                 if (int(original.row), original.code_sha, int(original.y)) != (
-                    int(fields["row"]), fields["code_sha"], int(fields["y"])
+                    int(fields["row"]),
+                    fields["code_sha"],
+                    int(fields["y"]),
                 ):
                     raise ValueError(f"Training override provenance mismatch at index {index}")
                 self._replacements[index] = Data.from_dict(fields)

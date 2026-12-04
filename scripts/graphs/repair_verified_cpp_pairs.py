@@ -21,15 +21,19 @@ def main():
     review_dir = Path("runs/cpp-fixed-pairs-screen")
     row_ids = {305400, 305403, 305405}
     with (review_dir / "upstream_review_raw_graphs.csv").open() as stream:
-        records = {int(r["train_row"]): r for r in csv.DictReader(stream)
-                   if int(r["train_row"]) in row_ids
-                   and r["upstream_review"] == "binary_candidate_verified"}
+        records = {
+            int(r["train_row"]): r
+            for r in csv.DictReader(stream)
+            if int(r["train_row"]) in row_ids
+            and r["upstream_review"] == "binary_candidate_verified"
+        }
     if set(records) != row_ids:
         raise ValueError("Missing a verified Asylo training pair")
     config_path = Path("data/pyg-full/1.0/0.1-draft/cpp/9d800686dd/config.json")
     config = ConverterConfig(**json.loads(config_path.read_text())["config"])
-    train = pq.read_table("data/interim/splits/train.parquet",
-                          columns=["code", "fixed_code", "label", "language"])
+    train = pq.read_table(
+        "data/interim/splits/train.parquet", columns=["code", "fixed_code", "label", "language"]
+    )
     extractor = JoernExtractor()
     output = Path("runs/cpp-asylo-repair")
     cache = GraphCache(output / "graphs")
@@ -48,11 +52,17 @@ def main():
                 graph = extractor.extract(code, "cpp", extension=".cpp")
             filtered = filter_graph(graph, config)
             saved = cache.put(key, graph) if filtered.graph is not None else None
-            report.append(dict(row=row_id, side=side, filter_status=filtered.reason,
-                               nodes=filtered.diagnostics.n_nodes,
-                               edge_counts=filtered.diagnostics.edge_counts,
-                               copy_check=inspect(filtered) if row_id == 305400 else None,
-                               path=str(saved) if saved else None))
+            report.append(
+                dict(
+                    row=row_id,
+                    side=side,
+                    filter_status=filtered.reason,
+                    nodes=filtered.diagnostics.n_nodes,
+                    edge_counts=filtered.diagnostics.edge_counts,
+                    copy_check=inspect(filtered) if row_id == 305400 else None,
+                    path=str(saved) if saved else None,
+                )
+            )
     output.mkdir(parents=True, exist_ok=True)
     result = json.dumps(report, indent=2)
     (output / "summary.json").write_text(result + "\n")

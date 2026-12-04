@@ -302,7 +302,8 @@ def build_all(
                 "cwe_vocab": vocab,
                 "split_sha256": split_hashes,
                 "train_cpp_cache": str(preferred_cpp_cache.root.resolve())
-                if preferred_cpp_cache is not None else None,
+                if preferred_cpp_cache is not None
+                else None,
                 "build_date_utc": datetime.now(timezone.utc).isoformat(),
             },
             indent=2,

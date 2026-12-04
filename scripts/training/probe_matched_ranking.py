@@ -79,23 +79,31 @@ def run(args):
         raise ValueError("Training metadata mismatch")
     train["project"] = _canonical(meta.project)
     train["commit"] = meta.commit.str.strip().str.lower()
-    eligible = train[audit.decision.eq("keep") & train.commit.str.fullmatch("[0-9a-f]{7,64}", na=False)]
+    eligible = train[
+        audit.decision.eq("keep") & train.commit.str.fullmatch("[0-9a-f]{7,64}", na=False)
+    ]
     pairs = matched(eligible)
     indices, mapped = np.unique(pairs, return_inverse=True)
     a, b = mapped.reshape(-1, 2).T
-    print(f"{len(pairs)} matched comparisons from {len(indices)} distinct training graphs", flush=True)
+    print(
+        f"{len(pairs)} matched comparisons from {len(indices)} distinct training graphs", flush=True
+    )
     if args.inventory_only:
         return
     with np.load(args.scores) as baseline:
-        if not (np.array_equal(val.row, baseline["row"]) and np.array_equal(val.label, baseline["label"])):
+        if not (
+            np.array_equal(val.row, baseline["row"])
+            and np.array_equal(val.label, baseline["label"])
+        ):
             raise ValueError("Validation score mismatch")
         expected = baseline["raw_probability"]
     budget = json.loads(args.baseline.read_text())["current"]["alerts"]
     args.output.mkdir(parents=True, exist_ok=False)
     t, v = [ShieldGraphDataset(args.root, split, mmap=True) for split in ("train", "val")]
     state = torch.load(args.checkpoint, weights_only=True, map_location="cpu")
-    model = SemanticGraphDetector(state["features"], state["relations"], len(state["vocab"]),
-                                  **state["model_options"]).to(args.device)
+    model = SemanticGraphDetector(
+        state["features"], state["relations"], len(state["vocab"]), **state["model_options"]
+    ).to(args.device)
     model.load_state_dict(state["weights"])
     model.eval()
     configure_inputs(args, "semantic", (t, v), state["cache_digest"])
@@ -110,14 +118,20 @@ def run(args):
     if not np.allclose(frozen["binary"], expected, atol=0.001):
         raise ValueError("Frozen encoder differs from saved validation baseline")
     candidate = raw_logits(frozen["binary"]) + frozen["combined"] @ (weights / scale)
-    summary = dict(training_pairs=len(pairs), distinct_training_graphs=len(indices),
-                   gnn=metrics(val.label.to_numpy(), frozen["binary"], budget),
-                   matched_head=metrics(val.label.to_numpy(), candidate, budget))
+    summary = dict(
+        training_pairs=len(pairs),
+        distinct_training_graphs=len(indices),
+        gnn=metrics(val.label.to_numpy(), frozen["binary"], budget),
+        matched_head=metrics(val.label.to_numpy(), candidate, budget),
+    )
     val[["row", "label"]].assign(gnn=frozen["binary"], matched=candidate).to_parquet(
         args.output / "validation_scores.parquet", index=False
     )
-    np.savez(args.output / "head.npz", weights=weights / scale,
-             encoder_sha256=hashlib.sha256(args.checkpoint.read_bytes()).hexdigest())
+    np.savez(
+        args.output / "head.npz",
+        weights=weights / scale,
+        encoder_sha256=hashlib.sha256(args.checkpoint.read_bytes()).hexdigest(),
+    )
     payload = json.dumps(summary, indent=2)
     (args.output / "summary.json").write_text(payload + "\n")
     print(payload)

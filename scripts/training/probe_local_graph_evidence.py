@@ -46,9 +46,14 @@ def metrics(y, score, budget):
     order = np.argsort(-score, kind="stable")[:budget]
     hits = int(y[order].sum())
     positives = int(y.sum())
-    return dict(average_precision=float(average_precision_score(y, score)),
-                alerts=budget, true_positives=hits, precision=hits / budget,
-                recall=hits / positives, f1=2 * hits / (budget + positives))
+    return dict(
+        average_precision=float(average_precision_score(y, score)),
+        alerts=budget,
+        true_positives=hits,
+        precision=hits / budget,
+        recall=hits / positives,
+        f1=2 * hits / (budget + positives),
+    )
 
 
 def run(args):
@@ -71,8 +76,9 @@ def run(args):
     state = torch.load(args.checkpoint, weights_only=True, map_location="cpu")
     if state["architecture"] != "semantic":
         raise ValueError("Expected a semantic GNN checkpoint")
-    model = SemanticGraphDetector(state["features"], state["relations"], len(state["vocab"]),
-                                  **state["model_options"]).to(args.device)
+    model = SemanticGraphDetector(
+        state["features"], state["relations"], len(state["vocab"]), **state["model_options"]
+    ).to(args.device)
     model.load_state_dict(state["weights"])
     model.eval().requires_grad_(False)
     head = LocalEvidence(model.binary.in_features).to(args.device)
@@ -90,7 +96,9 @@ def run(args):
         for batch in report_batches(loader, f"Local head train pass {epoch + 1}/2"):
             batch = batch.to(args.device)
             _, adjusted = logits(model, head, batch)
-            loss = nn.functional.binary_cross_entropy_with_logits(adjusted, batch.y.float().flatten())
+            loss = nn.functional.binary_cross_entropy_with_logits(
+                adjusted, batch.y.float().flatten()
+            )
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
@@ -107,9 +115,13 @@ def run(args):
     summary = dict(train_vulnerable=len(positives), train_clean=len(negatives))
     for name, values in (("gnn", original), ("gnn_local", candidate)):
         summary[name] = metrics(vr.label.to_numpy(), np.asarray(values), budget)
-    torch.save(dict(weights=head.state_dict(),
-                    encoder_sha256=hashlib.sha256(args.checkpoint.read_bytes()).hexdigest()),
-               args.output / "local_head.pt")
+    torch.save(
+        dict(
+            weights=head.state_dict(),
+            encoder_sha256=hashlib.sha256(args.checkpoint.read_bytes()).hexdigest(),
+        ),
+        args.output / "local_head.pt",
+    )
     vr[["row", "label"]].assign(gnn=original, gnn_local=candidate).to_parquet(
         args.output / "validation_scores.parquet", index=False
     )
@@ -120,12 +132,14 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    paths = dict(root="data/pyg-full/1.0/0.1-draft/cpp/9d800686dd",
-                 checkpoint="runs/cpp-full-depth-3-final-20261130-032530/best.pt",
-                 cache="data/cache/node_embeddings_packed",
-                 decisions="runs/cpp-train-graph-audit-full/train_decisions.csv",
-                 scores="runs/cpp-binary-validation/validation_scores.npz",
-                 baseline="runs/cpp-binary-validation/validation_thresholds.json")
+    paths = dict(
+        root="data/pyg-full/1.0/0.1-draft/cpp/9d800686dd",
+        checkpoint="runs/cpp-full-depth-3-final-20261130-032530/best.pt",
+        cache="data/cache/node_embeddings_packed",
+        decisions="runs/cpp-train-graph-audit-full/train_decisions.csv",
+        scores="runs/cpp-binary-validation/validation_scores.npz",
+        baseline="runs/cpp-binary-validation/validation_thresholds.json",
+    )
     for name, default in paths.items():
         parser.add_argument("--" + name, type=Path, default=Path(default))
     parser.add_argument("--output", required=True, type=Path)

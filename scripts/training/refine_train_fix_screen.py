@@ -29,7 +29,7 @@ def isolated_body(root, source):
         return None
     if not body.text.startswith(b"{") or not body.text.endswith(b"}"):
         return None
-    return source[:body.start_byte], source[body.end_byte:], body
+    return source[: body.start_byte], source[body.end_byte :], body
 
 
 def refine(code, fix):
@@ -56,15 +56,21 @@ def run(args):
     for row, src in zip(ambiguous.itertuples(), selected.to_pylist(), strict=True):
         code, fix = src["code"], src["fixed_code"]
         if (src["label"], src["language"], code_sha256(code), code_sha256(fix)) != (
-            1, "cpp", row.code_sha, row.fixed_sha
+            1,
+            "cpp",
+            row.code_sha,
+            row.fixed_sha,
         ):
             raise ValueError(f"Training data mismatch at row {row.train_row}")
         records.append(refine(code, fix))
     result = ambiguous.assign(body_review=records)
     args.output.mkdir(parents=True, exist_ok=False)
     result.to_csv(args.output / "body_review.csv", index=False)
-    summary = dict(checked=len(result), original_ambiguous=len(screen[screen.change.eq("manual_parse_review")]),
-                   body_review=result.body_review.value_counts().to_dict())
+    summary = dict(
+        checked=len(result),
+        original_ambiguous=len(screen[screen.change.eq("manual_parse_review")]),
+        body_review=result.body_review.value_counts().to_dict(),
+    )
     payload = json.dumps(summary, indent=2)
     (args.output / "summary.json").write_text(payload + "\n")
     print(payload)
@@ -73,8 +79,9 @@ def run(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--train", type=Path, default=Path("data/interim/splits/train.parquet"))
-    parser.add_argument("--screen", type=Path,
-                        default=Path("runs/cpp-train-fix-label-screen/train_fix_screen.csv"))
+    parser.add_argument(
+        "--screen", type=Path, default=Path("runs/cpp-train-fix-label-screen/train_fix_screen.csv")
+    )
     parser.add_argument("--sample", type=int)
     parser.add_argument("--output", type=Path, default=Path("runs/cpp-train-fix-body-review"))
     run(parser.parse_args())

@@ -23,8 +23,11 @@ def inspect(filtered):
         if relation == EDGE_TYPES["ARGUMENT"]:
             children.setdefault(parent, set()).add(child)
     calls = [i for i, n in enumerate(nodes) if n.type == "CALL" and n.name == "memcpy"]
-    limits = {i for i, n in enumerate(nodes)
-              if n.type == "CALL" and "".join(n.code.split()) == "result.size()"}
+    limits = {
+        i
+        for i, n in enumerate(nodes)
+        if n.type == "CALL" and "".join(n.code.split()) == "result.size()"
+    }
     seen = set()
     todo = list(calls)
     while todo:
@@ -32,8 +35,12 @@ def inspect(filtered):
         if node not in seen:
             seen.add(node)
             todo.extend(children.get(node, ()))
-    return dict(filter_status=filtered.reason, memcpy_calls=len(calls), result_size_calls=len(limits),
-                copy_argument_reaches_result_size=bool(seen & limits))
+    return dict(
+        filter_status=filtered.reason,
+        memcpy_calls=len(calls),
+        result_size_calls=len(limits),
+        copy_argument_reaches_result_size=bool(seen & limits),
+    )
 
 
 def main():
@@ -55,9 +62,12 @@ def main():
         row_id -= len(batch)
     else:
         raise ValueError("Training row missing")
-    if (row["language"], row["label"], code_sha256(row["code"]), code_sha256(row["fixed_code"])) != (
-        "cpp", 1, record["vulnerable_sha"], record["fixed_sha"]
-    ):
+    if (
+        row["language"],
+        row["label"],
+        code_sha256(row["code"]),
+        code_sha256(row["fixed_code"]),
+    ) != ("cpp", 1, record["vulnerable_sha"], record["fixed_sha"]):
         raise ValueError("Training provenance mismatch")
     config_file = Path("data/pyg-full/1.0/0.1-draft/cpp/9d800686dd/config.json")
     config = ConverterConfig(**json.loads(config_file.read_text())["config"])
