@@ -15,23 +15,16 @@ RUN apt-get update \
 # Pinned Joern version (TODO: use a real tag from the releases page)
 ARG JOERN_VERSION=v4.0.647
 
-# Install Joern from a host-downloaded archive when one is present.
+# Download and install Joern
 WORKDIR /opt
-RUN --mount=type=bind,target=/build-context \
-    if [ -f "/build-context/joern-${JOERN_VERSION}.zip" ]; then \
-        unzip -q "/build-context/joern-${JOERN_VERSION}.zip" -d /opt/joern && \
-        test -x /opt/joern/joern-cli/joern-parse && \
-        test -x /opt/joern/joern-cli/joern-export; \
-    else \
-    curl -fsSL "https://github.com/joernio/joern/releases/download/${JOERN_VERSION}/joern-install.sh" \
+RUN curl -fsSL "https://github.com/joernio/joern/releases/download/${JOERN_VERSION}/joern-install.sh" \
         -o joern-install.sh \
     && chmod +x joern-install.sh \
     && ./joern-install.sh \
         --install-dir=/opt/joern \
         --version="${JOERN_VERSION}" \
         --without-plugins \
-    && rm joern-install.sh; \
-    fi
+    && rm joern-install.sh
 
 # Make Joern commands available
 ENV PATH="/opt/joern/joern-cli:${PATH}"
