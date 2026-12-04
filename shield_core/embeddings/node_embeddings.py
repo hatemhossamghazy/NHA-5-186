@@ -7,10 +7,11 @@ from shield_core.graph_dataset.schema import text_hash64
 
 
 class CPGNodeEmbedder:
-    def __init__(self, model_name="microsoft/codebert-base"):
+    def __init__(self, model_name="microsoft/codebert-base", *, eager_attention=False):
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.tokenizer = AutoTokenizer.from_pretrained(model_name)
-        self.model = AutoModel.from_pretrained(model_name)
+        model_options = {"attn_implementation": "eager"} if eager_attention else {}
+        self.model = AutoModel.from_pretrained(model_name, **model_options)
 
         self.model.eval()
         for param in self.model.parameters():
