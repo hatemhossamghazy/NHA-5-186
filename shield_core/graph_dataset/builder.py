@@ -61,6 +61,7 @@ def build_split(
     *,
     cwe_vocab: list[str] | None = None,
     limit: int | None = None,
+    progress=None,
 ) -> BuildResult:
     """Convert requested-language rows in order and report every selected input row."""
     extractor = key_extractor or JoernExtractor(docker_image="shield-joern")
@@ -81,6 +82,8 @@ def build_split(
             row_index += 1
             if lang != language:
                 continue
+            if progress is not None:
+                progress(selected_count, len(result))
             selected_count += 1
             sha = code_sha256(code) if isinstance(code, str) else ""
             row = {
@@ -111,6 +114,9 @@ def build_split(
                 continue
             seen.add(sha)
             graph = cache.get(CacheKey.for_code(code, language, extractor))
+            if graph is None and language == "cpp":
+                # The combined C/C++ split also contains graphs extracted as .c.
+                graph = cache.get(CacheKey.for_code(code, language, extractor, extension=".c"))
             if graph is None:
                 row["status"] = "no_graph_in_cache"
                 reports.append(row)
@@ -165,6 +171,9 @@ def build_all(
     limit=None,
     out_root=None,
     overwrite=False,
+    *,
+    status=None,
+    progress=None,
 ) -> Path:
     """Write a versioned dataset folder; all output files are generated atomically."""
     from shield_core.paths import PYG_DATASET_DIR, SPLITS_DIR
@@ -180,6 +189,8 @@ def build_all(
         raise FileExistsError(f"{root} already contains a build; pass overwrite=True")
     root.mkdir(parents=True, exist_ok=True)
     cache = GraphCache()
+    if status is not None:
+        status("Reading training CWE labels")
     vocab = build_cwe_vocab(SPLITS_DIR / "train.parquet", language)
     summary = {}
     all_rows = []
@@ -190,31 +201,50 @@ def build_all(
         split_path = SPLITS_DIR / f"{split}.parquet"
         if not split_path.exists():
             continue
+        if status is not None:
+            status(f"{split}: hashing split file")
         split_hashes[split] = _sha256_file(split_path)
-        built = build_split(
-            split_path, language, config, cache, extractor, cwe_vocab=vocab, limit=limit
-        )
+
+        def convert(split_config, *, split_name=split, path=split_path):
+            phase = f"{split_name} (rule {split_config.stub_rule})"
+            if status is not None:
+                status(f"{phase}: converting cached graphs")
+            built = build_split(
+                path,
+                language,
+                split_config,
+                cache,
+                extractor,
+                cwe_vocab=vocab,
+                limit=limit,
+                progress=(
+                    (lambda checked, kept: progress(phase, checked, kept))
+                    if progress is not None
+                    else None
+                ),
+            )
+            if status is not None:
+                status(f"{phase}: checked {len(built.rows):,}, kept {len(built.data_list):,}")
+            return built
+
+        built = convert(config)
         all_rows.extend(built.rows)
         if config.stub_rule == "A":
-            rule_b = build_split(
-                split_path,
-                language,
+            rule_b = convert(
                 ConverterConfig(
                     stub_rule="B",
                     max_nodes=config.max_nodes,
                     edge_types=config.edge_types,
                     drop_unusable=config.drop_unusable,
                 ),
-                cache,
-                extractor,
-                cwe_vocab=vocab,
-                limit=limit,
             )
             rule_b_rows.extend(rule_b.rows)
         processed = root / "processed"
         reports = root / "reports"
         processed.mkdir(exist_ok=True)
         reports.mkdir(exist_ok=True)
+        if status is not None:
+            status(f"{split}: saving PyG tensors and row report")
         _atomic_save(processed / f"{split}.pt", built.data_list)
         try:
             import pyarrow as pa

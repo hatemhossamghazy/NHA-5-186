@@ -1,4 +1,5 @@
 import streamlit as st
+import ui
 
 # Example result in the same shape as POST /v1/scan.
 # Used until the Home page saves a real scan in st.session_state["last_result"].
@@ -34,15 +35,19 @@ st.title("Findings")
 
 result = st.session_state.get("last_result")
 if result is None:
-    st.caption("Showing example data. Scan some code on the Home page to see real findings.")
+    st.caption("Showing example data. Scan some code on the Scan page to see real findings.")
     result = EXAMPLE_RESULT
 
 if not result["findings"]:
-    st.success("No findings: the model did not flag this code.")
+    if result["vulnerable"]:
+        # The model can flag code without naming a specific weakness (no CWE, so no finding).
+        st.warning("The model flagged this code but could not name a specific weakness.")
+    else:
+        st.success("No findings: the model did not flag this code.")
 
 for finding in result["findings"]:
     with st.container(border=True):
-        st.subheader(finding.get("cwe_family", "unknown family"))
+        st.subheader(ui.pretty(finding.get("cwe_family")) or "Unknown family")
         st.write(f"Most likely CWE: {finding['cwe']}")
         st.write(f"Confidence: {finding['confidence']:.0%}")
         if finding["start_line"] is not None:

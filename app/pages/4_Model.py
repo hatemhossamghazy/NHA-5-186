@@ -45,12 +45,15 @@ def show_tables(path):
 st.title("Model")
 
 try:
-    model = requests.get(f"{API_URL}/v1/model", timeout=5).json()
-    st.metric("Model in use", model["default"])
-except requests.RequestException:
+    response = requests.get(f"{API_URL}/v1/model", timeout=5)
+    response.raise_for_status()
+    st.metric("Model in use", response.json()["default"])
+except (requests.RequestException, ValueError, KeyError):
     st.warning("Cannot reach the API, so the model version is unknown.")
 
-run_name = FAMILY_FILE.read_text(encoding="utf-8").split("`")[1]
+# The report names its run between backticks on one line; fall back if the format changes.
+report_parts = FAMILY_FILE.read_text(encoding="utf-8").split("`")
+run_name = report_parts[1] if len(report_parts) > 1 else "unknown"
 st.info(f"Results from run `{run_name}` on the test split. These numbers are not final yet.")
 
 st.subheader("Results by CWE family")

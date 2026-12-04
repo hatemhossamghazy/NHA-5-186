@@ -35,6 +35,7 @@ ml = ["torch", "transformers", "scikit-learn"]
 tracking = ["mlflow", "wandb"]
 gnn = ["torch_geometric>=2.8"]
 api = ["fastapi", "uvicorn[standard]"]
+app = ["streamlit", "requests"]
 
 [tool.setuptools.packages.find]
 include = ["shield_core*", "scripts*"]

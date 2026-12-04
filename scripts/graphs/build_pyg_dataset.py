@@ -1,7 +1,9 @@
 """Build a versioned PyG dataset from cached CodeGraphs."""
 
 import argparse
+import sys
 from pathlib import Path
+from time import monotonic
 
 from shield_core.graph_dataset.builder import build_all
 from shield_core.graph_dataset.schema import ConverterConfig
@@ -18,10 +20,32 @@ def main() -> None:
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--out", default=None)
     parser.add_argument("--report", type=Path, default=None)
+    parser.add_argument("--quiet", action="store_true", help="suppress live conversion progress")
     args = parser.parse_args()
     cap = None if args.max_nodes.lower() == "none" else int(args.max_nodes)
     config = ConverterConfig(args.stub_rule, cap, drop_unusable=args.drop_unusable)
-    output = build_all(args.language, config, args.splits, args.limit, args.out, args.overwrite)
+    last_update = monotonic()
+
+    def status(message):
+        nonlocal last_update
+        print(message, file=sys.stderr, flush=True)
+        last_update = monotonic()
+
+    def progress(phase, checked, kept):
+        if monotonic() - last_update >= 5:
+            target = f" / {args.limit:,}" if args.limit is not None else ""
+            status(f"{phase}: checked {checked:,}{target} rows, kept {kept:,} graphs")
+
+    output = build_all(
+        args.language,
+        config,
+        args.splits,
+        args.limit,
+        args.out,
+        args.overwrite,
+        status=None if args.quiet else status,
+        progress=None if args.quiet else progress,
+    )
     report = output / "pyg_dataset_report.md"
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)

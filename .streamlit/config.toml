@@ -1,0 +1,36 @@
+# Streamlit reads this file from the folder you run `streamlit run` in (the repo root).
+
+[theme]
+base = "dark"
+primaryColor = "#14B8A6"
+backgroundColor = "#0B1220"
+secondaryBackgroundColor = "#131C2E"
+textColor = "#E6EDF7"
+borderColor = "#26324A"
+linkColor = "#5EEAD4"
+font = "sans serif"
+baseRadius = "10px"
+buttonRadius = "10px"
+paddingTop = "2rem"
+
+# h1 to h6: one clear size scale instead of the huge default titles.
+headingFontSizes = ["1.9rem", "1.4rem", "1.15rem", "1.05rem", "0.95rem", "0.85rem"]
+headingFontWeights = [700, 650, 600, 600, 600, 600]
+
+# Tables (st.dataframe).
+dataframeBorderColor = "#26324A"
+dataframeHeaderBackgroundColor = "#1B2740"
+dataframeHeaderTextColor = "#A9B8D3"
+
+# Code and big numbers.
+codeFont = "monospace"
+codeFontSize = "0.85rem"
+codeBackgroundColor = "#0F1830"
+metricValueFontSize = "2rem"
+metricValueFontWeight = 700
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
