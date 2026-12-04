@@ -68,7 +68,10 @@ class SemanticGraphDetector(nn.Module):
         self.binary = nn.Linear(hidden, 1)
         self.cwe = nn.Linear(hidden, num_cwes + 1)
 
-    def node_levels(self, graph):
+    def forward(self, graph):
+        from torch_geometric.nn import global_add_pool
+        from torch_geometric.utils import softmax
+
         edges = torch.cat((graph.edge_index, graph.edge_index.flip(0)), dim=1)
         types = torch.cat((graph.edge_type, graph.edge_type + self.relations))
         attributes = self.edge_embedding(types)
@@ -78,23 +81,11 @@ class SemanticGraphDetector(nn.Module):
             update = layer(norm(nodes), edges, attributes)
             nodes = nodes + self.dropout(torch.nn.functional.gelu(update))
             levels.append(nodes)
-        return levels
-
-    def pool_levels(self, levels, batch):
-        from torch_geometric.nn import global_add_pool
-        from torch_geometric.utils import softmax
-
         nodes = self.mix(torch.cat(levels, dim=-1))
-        weights = softmax(self.gate(nodes), batch)
+        weights = softmax(self.gate(nodes), graph.batch)
         pooled = torch.cat(
-            (global_add_pool(weights * nodes, batch), global_max_pool(nodes, batch)),
+            (global_add_pool(weights * nodes, graph.batch), global_max_pool(nodes, graph.batch)),
             dim=-1,
         )
-        return self.readout(pooled)
-
-    def encode(self, graph):
-        return self.pool_levels(self.node_levels(graph), graph.batch)
-
-    def forward(self, graph):
-        representation = self.encode(graph)
+        representation = self.readout(pooled)
         return self.binary(representation).flatten(), self.cwe(representation)

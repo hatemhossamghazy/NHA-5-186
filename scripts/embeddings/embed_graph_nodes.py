@@ -113,7 +113,7 @@ def embed(args):
     from shield_core.embeddings.node_embeddings import CPGNodeEmbedder
 
     print(f"Loading CodeBERT for {total:,} unique node texts", flush=True)
-    embedder = CPGNodeEmbedder(eager_attention=args.eager_attention)
+    embedder = CPGNodeEmbedder()
     print(f"Embedding on {embedder.device} with batches of {args.batch_size}", flush=True)
     start = last_update = last_save = monotonic()
     for offset in range(0, total, args.batch_size):
@@ -169,17 +169,10 @@ def main():
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--save-every-seconds", type=int, default=300)
     parser.add_argument("--require-cuda", action="store_true")
-    parser.add_argument("--eager-attention", action="store_true", help="bypass SDPA attention")
     parser.add_argument("--shard-count", type=int, default=1)
     parser.add_argument("--shard-index", type=int, default=0)
     parser.add_argument("--merge", type=Path, nargs="+", help="merge completed shard caches")
-    parser.add_argument("--pack", type=Path, nargs="+", help="pack shard caches for mmap training")
     args = parser.parse_args()
-    if args.pack:
-        from shield_core.embeddings.packed_cache import pack_shards
-
-        pack_shards(args.pack, args.cache)
-        return
     if min(args.batch_size, args.save_every_seconds) < 1:
         parser.error("batch size and save interval must be positive")
     if args.merge:
