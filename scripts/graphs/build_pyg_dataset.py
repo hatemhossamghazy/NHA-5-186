@@ -19,9 +19,12 @@ def main() -> None:
     parser.add_argument("--limit", type=int)
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--out", default=None)
+    parser.add_argument("--train-cpp-cache", type=Path, help="Verified C++ cache overrides for train")
     parser.add_argument("--report", type=Path, default=None)
     parser.add_argument("--quiet", action="store_true", help="suppress live conversion progress")
     args = parser.parse_args()
+    if args.train_cpp_cache and (args.language != "cpp" or not args.out or args.overwrite):
+        parser.error("--train-cpp-cache requires C++ and a fresh explicit --out")
     cap = None if args.max_nodes.lower() == "none" else int(args.max_nodes)
     config = ConverterConfig(args.stub_rule, cap, drop_unusable=args.drop_unusable)
     last_update = monotonic()
@@ -45,6 +48,7 @@ def main() -> None:
         args.overwrite,
         status=None if args.quiet else status,
         progress=None if args.quiet else progress,
+        train_cpp_cache=args.train_cpp_cache,
     )
     report = output / "pyg_dataset_report.md"
     if args.report:

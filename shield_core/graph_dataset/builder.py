@@ -62,6 +62,7 @@ def build_split(
     cwe_vocab: list[str] | None = None,
     limit: int | None = None,
     progress=None,
+    preferred_cpp_cache: GraphCache | None = None,
 ) -> BuildResult:
     """Convert requested-language rows in order and report every selected input row."""
     extractor = key_extractor or JoernExtractor(docker_image="shield-joern")
@@ -89,6 +90,7 @@ def build_split(
             row = {
                 "row": current,
                 "code_sha": sha,
+                "graph_cache_source": None,
                 "label": int(label),
                 "cwe": _cwes(cwes),
                 "status": "bad_code",
@@ -113,10 +115,21 @@ def build_split(
                 reports.append(row)
                 continue
             seen.add(sha)
-            graph = cache.get(CacheKey.for_code(code, language, extractor))
+            key = CacheKey.for_code(code, language, extractor)
+            graph = (
+                preferred_cpp_cache.get(key)
+                if preferred_cpp_cache is not None and language == "cpp"
+                else None
+            )
+            if graph is not None:
+                row["graph_cache_source"] = "verified_cpp_override"
+            else:
+                graph = cache.get(key)
             if graph is None and language == "cpp":
                 # The combined C/C++ split also contains graphs extracted as .c.
                 graph = cache.get(CacheKey.for_code(code, language, extractor, extension=".c"))
+                if graph is not None:
+                    row["graph_cache_source"] = "c_cache"
             if graph is None:
                 row["status"] = "no_graph_in_cache"
                 reports.append(row)
@@ -174,6 +187,7 @@ def build_all(
     *,
     status=None,
     progress=None,
+    train_cpp_cache=None,
 ) -> Path:
     """Write a versioned dataset folder; all output files are generated atomically."""
     from shield_core.paths import PYG_DATASET_DIR, SPLITS_DIR
@@ -189,6 +203,9 @@ def build_all(
         raise FileExistsError(f"{root} already contains a build; pass overwrite=True")
     root.mkdir(parents=True, exist_ok=True)
     cache = GraphCache()
+    preferred_cpp_cache = GraphCache(train_cpp_cache) if train_cpp_cache is not None else None
+    if preferred_cpp_cache is not None and not preferred_cpp_cache.root.is_dir():
+        raise FileNotFoundError(preferred_cpp_cache.root)
     if status is not None:
         status("Reading training CWE labels")
     vocab = build_cwe_vocab(SPLITS_DIR / "train.parquet", language)
@@ -216,6 +233,7 @@ def build_all(
                 cache,
                 extractor,
                 cwe_vocab=vocab,
+                preferred_cpp_cache=preferred_cpp_cache if split_name == "train" else None,
                 limit=limit,
                 progress=(
                     (lambda checked, kept: progress(phase, checked, kept))
@@ -283,6 +301,8 @@ def build_all(
                 "config": config.to_dict(),
                 "cwe_vocab": vocab,
                 "split_sha256": split_hashes,
+                "train_cpp_cache": str(preferred_cpp_cache.root.resolve())
+                if preferred_cpp_cache is not None else None,
                 "build_date_utc": datetime.now(timezone.utc).isoformat(),
             },
             indent=2,
