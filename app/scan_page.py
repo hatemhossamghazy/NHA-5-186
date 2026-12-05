@@ -1,9 +1,11 @@
 """Scan page: paste code, choose a language, scan.
 
 The result is saved in st.session_state["last_result"] in the same shape as POST /v1/scan.
-Every other page reads it from there. app/Home.py is the entrypoint that shows this page.
+Every other page reads it from there. Each scan is also added to st.session_state["history"].
+app/Home.py is the entrypoint that shows this page.
 """
 
+from datetime import datetime
 from pathlib import Path
 
 import streamlit as st
@@ -76,6 +78,14 @@ if scan_clicked:
             st.error(error.message)
         else:
             st.session_state["last_result"] = result
+            st.session_state.setdefault("history", []).append(
+                {
+                    "time": datetime.now().strftime("%H:%M:%S"),
+                    "language": language,
+                    "code": code,
+                    "result": result,
+                }
+            )
             if (APP_DIR / RESULT_PAGE).exists():
                 st.switch_page(RESULT_PAGE)
             else:
