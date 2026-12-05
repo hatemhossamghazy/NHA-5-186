@@ -1,0 +1,65 @@
+CLEAN
+===== score 33% =====
+    def get_imports(self, *, prefix: str) -> Set[str]:
+        """
+        Get a set of import strings that should be included when this property is used somewhere
+
+        Args:
+            prefix: A prefix to put before any relative (local) module names.
+        """
+        imports = super().get_imports(prefix=prefix)
+        imports.update({"import datetime", "from typing import cast"})
+        return imports
+
+===== score 33% =====
+    def test_confirmation_key_of_wrong_type(self) -> None:
+        email = self.nonreg_email("alice")
+        realm = get_realm("zulip")
+        inviter = self.example_user("iago")
+        prereg_user = PreregistrationUser.objects.create(
+            email=email, referred_by=inviter, realm=realm
+        )
+        url = create_confirmation_link(prereg_user, Confirmation.USER_REGISTRATION)
+        registration_key = url.split("/")[-1]
+
+        # Mainly a test of get_object_from_key, rather than of the invitation pathway
+        with self.assertRaises(ConfirmationKeyException) as cm:
+            get_object_from_key(registration_key, Confirmation.INVITATION)
+        self.assertEqual(cm.exception.error_type, ConfirmationKeyException.DOES_NOT_EXIST)
+
+        # Verify that using the wrong type doesn't work in the main confirm code path
+        email_change_url = create_confirmation_link(prereg_user, Confirmation.EMAIL_CHANGE)
+        email_change_key = email_change_url.split("/")[-1]
+        result = self.client_post("/accounts/register/", {"key": email_change_key})
+        self.assertEqual(result.status_code, 404)
+        self.assert_in_response(
+            "Whoops. We couldn't find your confirmation link in the system.", result
+        )
+
+===== score 33% =====
+    def test_logout_post(self):
+        login_code = LoginCode.objects.create(user=self.user)
+
+        self.client.login(username=self.user.username, code=login_code.code)
+
+        response = self.client.post('/accounts/logout/?next=/accounts/login/')
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], '/accounts/login/')
+        self.assertTrue(response.wsgi_request.user.is_anonymous)
+============================================================================================
+VULNARABLE
+
+def read_file(request):
+    name = request.args.get("file")
+    with open("/var/www/uploads/" + name) as f:
+        return f.read()
+
+=======
+
+import os
+
+def ping_host(request):
+    host = request.form["host"]
+    os.system("ping -c 1 " + host)
+    return "done"
